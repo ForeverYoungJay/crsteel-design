@@ -1,0 +1,49 @@
+data:
+  raw_csv: 9Cr_full_and_subdatasets_final/Updated_YS_dataset_with_high-throughput_CALPHAD_A3_Ms_no_cx_ARC_X_NP_full.csv
+  id_column: ID
+  temperature_column: TTTemp
+  target_column: YS
+  main_max_temperature_c: 650.0
+  composition_prefix: w
+  process_columns: [Normal, Temper1, Temper2]
+  pags_column: PAGS
+  physics_columns: [A3_Temperature_C, Ms_C]
+  phase_prefixes: [T1_VPV_, T2_VPV_]
+  matrix_phases:
+    T1: [FCC]
+    T2: [BCC_FE]
+  signature_decimals: 6
+
+features:
+  set: phase_delta
+  include_fe: false
+  include_pags: false
+  variance_threshold: 1.0e-12
+
+validation:
+  split_mode: original_5fold
+  outer_splits: 5
+  outer_repeats: 1
+  inner_splits: 3
+  ood_clusters: 5
+  calibration_fraction: 0.20
+  interval_alpha: 0.10
+  random_seed: 20260815
+
+training:
+  models: [hist_gb, gpr]
+  primary_model: gpr
+  pags_n_estimators: 100
+  pags_min_samples_leaf: 2
+  n_jobs: 16
+
+ood:
+  threshold_quantile: 0.95
+  pca_variance: 0.95
+
+screening:
+  target_temperature_c: 600.0
+  objective: lcb
+  target_ys_mpa: null
+  tolerance_mpa: 25.0
+  max_ood_ratio: 1.5
