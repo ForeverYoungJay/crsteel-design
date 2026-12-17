@@ -2,14 +2,49 @@
 
 面向 9–12% Cr 钢的屈服强度预测与合金逆向筛选工作流。
 
-这套代码实现最终研究方案中的可复现计算主线：
+## 方法
 
-```text
-raw CSV → audit → author-verified static table → freeze
-        → repeated nested grouped validation
-        → calibrated probabilistic model + OOD detector
-        → Sobol candidates → external CALPHAD → constrained screening
+```mermaid
+flowchart TD
+    A[原始合金 CSV] --> B[数据审计与静态字段核对]
+    B --> C[冻结建模表与合金设计分组]
+    C --> D[构建成分、工艺、温度和热力学特征]
+    D --> E[外层留出评估与内层调参]
+    E --> F[屈服强度预测、90% 区间校准与适用域检查]
+    F --> G[误差与区间覆盖率评估]
+    F --> J[候选适用域与约束筛选]
+    H[Sobol 采样候选成分与工艺] --> I[外部 CALPHAD 计算候选特征]
+    I --> J
+    J --> K[按强度下界或目标强度排序]
 ```
+
+基线使用成分、热处理工艺和测试温度。特征消融依次考察相变温度 A3 与 Ms、热处理相分数及其变化，以及实测或交叉拟合预测的原奥氏体晶粒尺寸（PAGS）。每个外层训练集内完成调参与区间校准，留出折用于评估。逆向筛选读取外部 CALPHAD 的候选特征，并结合预测区间、成分适用域和物理约束排序。
+
+## 实验结果
+
+> **开发阶段结果。** 实验使用 405 条测试温度 ≤ 650 °C 的记录，覆盖 43 个独立设计组。47 个静态字段冲突暂用同一合金 ID 内的严格众数填补，仍待作者回源核对。这些结果仅用于开发评估。
+
+| 验证协议 | 外层测试折 | 最低 MAE 对应配置 | MAE（MPa） | 逐行 R² | 90% 区间实测点覆盖率 |
+| --- | ---: | --- | ---: | ---: | ---: |
+| 逐行 5 折 × 10 次 | 50 | HistGB + 热力学 | 13.41 ± 1.67 | 0.989 | 92.5% |
+| 未见设计组 5 折 | 5 | HistGB + 成分与工艺 | 40.76 ± 15.03 | 0.889 | 95.2% |
+| 逐一留出 5 个成分簇（OOD） | 5 | 高斯过程 + 预测 PAGS | 123.20 ± 113.43 | −2.741 | 72.8% |
+
+表中 MAE 为各测试折的均值 ± 标准差。逐行协议对记录计算 MAE，允许同一合金的不同温度记录出现在训练与测试折中。后两种协议先在折内计算各设计组的 MAE，再对设计组取等权平均。成分簇留出实验只测试了相分数衍生特征与预测 PAGS 两组特征。
+
+### 逐行验证与特征消融
+
+![逐行验证中三种模型和五组特征的 MAE，误差线为 50 个外层测试折的标准差](docs/results/row-wise-mae.png)
+
+HistGB 在五组特征下均取得最低逐行 MAE。加入 A3、Ms 后，HistGB 的 MAE 从 13.44 降至 13.41 MPa。加入相分数衍生特征或 PAGS 后，MAE 未进一步降低。
+
+### 未见合金与成分外推
+
+![在两种留出协议都测试过的四组配置中，成分簇留出的 MAE 更高、预测区间覆盖率更低](docs/results/design-generalization.png)
+
+图中四组配置在两种协议下均有测试。逐一留出成分簇后，各配置的设计组平均 MAE 为 123.20–145.43 MPa，标称 90% 的预测区间实际点覆盖率为 43.2%–72.8%。成分外推的误差和覆盖率是当前模型的主要限制。
+
+图表直接读取 Viper 实验汇总，可用 `python scripts/plot_benchmark_results.py` 重新绘制。完整指标见[逐行验证 CSV](docs/results/row-wise.csv)、[设计组留出 CSV](docs/results/grouped.csv)和[成分簇留出 CSV](docs/results/composition-ood.csv)。实验设置与说明见[逐行验证报告](EXPERIMENT_VIPER_ORIGINAL_PROTOCOL.md)和[分组及成分簇留出报告](EXPERIMENT_VIPER_PILOT.md)。
 
 ## 1. 安装
 
